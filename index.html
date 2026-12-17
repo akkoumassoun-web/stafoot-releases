@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <base href="/stafoot-releases/">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Gestion des séances de foot entre amis">
+  <meta name="theme-color" content="#17823F">
+
+  <!-- iPhone : application installée sur l'écran d'accueil -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="StaFoot">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="icon" type="image/png" href="favicon.png">
+  <title>StaFoot</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body { margin: 0; background: #17823F; font-family: -apple-system, system-ui, sans-serif; }
+    #attente { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; color: #fff; text-align: center; }
+    #attente img { width: 96px; height: 96px; border-radius: 22px; }
+    #attente p { margin: 0; max-width: 320px; line-height: 1.45; }
+    button { font: inherit; cursor: pointer; }
+    #attente button { border: 0; border-radius: 999px; padding: 12px 22px; background: #fff; color: #17823F; font-weight: 600; }
+    #installer { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10;
+      background: #fff; color: #0f172a; border-radius: 18px; padding: 14px 16px; box-shadow: 0 8px 30px rgba(0,0,0,.3);
+      font-size: 14px; line-height: 1.45; }
+    #installer button { display: block; margin: 10px 0 0 auto; border: 0; border-radius: 999px; padding: 10px 18px;
+      background: #17823F; color: #fff; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div id="attente" role="status">
+    <img src="icons/Icon-192.png" alt="">
+    <p id="message">Chargement de StaFoot…</p>
+    <button id="ici" type="button" hidden>Utiliser StaFoot ici</button>
+  </div>
+  <div id="installer" hidden>
+    <strong>Installez StaFoot sur votre iPhone</strong><br>
+    Dans Safari, touchez <strong>Partager</strong>, puis <strong>Sur l'écran d'accueil</strong>.
+    Ouvrez ensuite StaFoot depuis cette icône.
+    <button id="plus-tard" type="button">Compris</button>
+  </div>
+
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var started = false;
+
+      function start() {
+        started = true;
+        $('message').textContent = 'Chargement de StaFoot…';
+        $('ici').hidden = true;
+        var s = document.createElement('script');
+        // Jamais une copie gardée en mémoire : il désigne la version à charger.
+        s.src = 'flutter_bootstrap.js?t=' + Date.now();
+        s.onerror = function () {
+          $('message').textContent = 'StaFoot n\'a pas pu se charger. Vérifiez Internet, puis rouvrez la page.';
+        };
+        document.body.appendChild(s);
+      }
+
+      // Première image de l'application affichée : l'attente disparaît.
+      window.addEventListener('flutter-first-frame', function () { $('attente').remove(); });
+
+      // Un seul onglet à la fois : deux onglets écriraient l'un sur l'autre.
+      function hold(options) {
+        return navigator.locks.request('stafoot', options, function (lock) {
+          if (!lock) return false;
+          start();
+          return new Promise(function () {});
+        });
+      }
+      function busy() {
+        $('message').textContent = 'StaFoot est déjà ouvert dans un autre onglet.';
+        $('ici').hidden = false;
+      }
+      function attempt(left) {
+        hold({ ifAvailable: true }).then(function (ok) {
+          if (ok !== false) return;
+          // Page rechargée : l'ancienne met un instant à se fermer.
+          if (left > 0) setTimeout(function () { attempt(left - 1); }, 300);
+          else busy();
+        }, lost);
+      }
+      // StaFoot vient d'être ouvert ailleurs : cet onglet s'arrête.
+      function lost() { if (started) location.reload(); else busy(); }
+      $('ici').onclick = function () { hold({ steal: true }).catch(lost); };
+      if (navigator.locks) attempt(5); else start();
+
+      // Utilisable sans Internet après la première ouverture.
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+      // iPhone, page ouverte dans Safari : comment l'installer.
+      var iphone = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+        (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      var installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      if (iphone && !installed) $('installer').hidden = false;
+      $('plus-tard').onclick = function () { $('installer').remove(); };
+    })();
+  </script>
+</body>
+</html>
