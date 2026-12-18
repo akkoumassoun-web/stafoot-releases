@@ -5,7 +5,7 @@ const CACHE = 'stafoot-1';
 
 // La toute première ouverture charge ses fichiers avant que cette copie
 // soit active : on les reprend ici.
-const FILES = ['./', 'index.html', 'manifest.json', 'flutter_bootstrap.js', 'main.dart.js',
+const FILES = ['./', 'index.html', 'manifest.json', 'flutter_bootstrap.js', 'push.js', 'main.dart.js',
   'assets/AssetManifest.bin.json', 'assets/FontManifest.json', 'icons/Icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -41,5 +41,38 @@ self.addEventListener('fetch', (e) => {
       if (kept) return kept;
       throw err;
     }
+  })());
+});
+
+// Notifications (SF-76) : le serveur envoie { t: titre, b: texte, n: id }.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { b: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.t || 'StaFoot', {
+    body: d.b || 'Du nouveau dans StaFoot.',
+    tag: d.n || undefined,
+    icon: 'icons/Icon-192.png',
+    badge: 'icons/Icon-192.png',
+    data: { n: d.n || null, t: d.t || 'StaFoot', b: d.b || '' },
+  }));
+});
+
+// Notification touchée : StaFoot revient devant (ou s'ouvre) et l'affiche.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const data = e.notification.data || {};
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      if ('focus' in c) {
+        c.postMessage({ stafoot: 'notice', ...data });
+        return c.focus();
+      }
+    }
+    // StaFoot fermé : la notification attend ici que l'application la lise
+    // (jamais dans l'adresse de la page).
+    const box = await caches.open('tap-stafoot');
+    await box.put('tap', new Response(JSON.stringify(data)));
+    return self.clients.openWindow(self.registration.scope);
   })());
 });

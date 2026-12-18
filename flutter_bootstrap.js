@@ -44,7 +44,7 @@ _flutter.buildConfig = {"engineRevision":"deb287481e3ce9468f3434937ced4240a70539
 // Une adresse par version : le navigateur ne reprend jamais un ancien
 // programme gardé en mémoire.
 for (const b of _flutter.buildConfig.builds) {
-  if (b.mainJsPath) b.mainJsPath += '?v=' + "2026109344" /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */;
+  if (b.mainJsPath) b.mainJsPath += '?v=' + "3610514177" /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */;
 }
 
 // Sans le « service worker » de Flutter, abandonné : il effacerait celui de
