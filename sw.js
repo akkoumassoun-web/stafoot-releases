@@ -51,6 +51,8 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(d.t || 'StaFoot', {
     body: d.b || 'Du nouveau dans StaFoot.',
     tag: d.n || undefined,
+    // Fin de la 1re mi-temps : sans son (SF-82).
+    silent: /^m-.*-half$/.test(d.n || ''),
     icon: 'icons/Icon-192.png',
     badge: 'icons/Icon-192.png',
     data: { n: d.n || null, t: d.t || 'StaFoot', b: d.b || '' },
